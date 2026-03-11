@@ -15,6 +15,9 @@ const PORT = 8000;
 const { pool } = require("./src/db");
 const { v4: uuidv4 } = require("uuid");
 
+const router = require("./router");
+const { dailyTaskCounterJob } = require("./src/cron/taskCounter");
+
 /*
 ========================================
  BASIC ROUTES (NO ARCHITECTURE YET)
@@ -34,7 +37,6 @@ app.get("/hello", (req, res) => {
 });
 
 // Example: Query parameter
-// http://localhost:8000/greet?name=John
 app.get("/greet", (req, res) => {
   const name = req.query.name;
 
@@ -55,7 +57,7 @@ app.get("/users/:id", (req, res) => {
 
 // Example: POST request
 app.post("/data", (req, res) => {
-  const bodyData = req.body;
+  const bodyData = req.body.id;
 
   res.json({
     message: "Data received successfully",
@@ -64,24 +66,15 @@ app.post("/data", (req, res) => {
 });
 
 app.post("/todo", async (req, res) => {
-  //   const { title, description } = req.body;
-
-  //   const id = uuidv4();
-
-  //   const result = await pool.query(
-  //     "INSERT INTO todos (id, title, description) VALUES ($1, $2, $3) RETURNING *",
-  //     [id, title, description],
-  //   );
-  //     return result.rows[0];
-
   try {
-    const { title, description } = req.body;
+    const { updateId, title, description, isCompleted, isDeleted } = req.body;
     console.log(req);
+
     const id = uuidv4();
 
     const result = await pool.query(
-      "INSERT INTO todo (id, title, description) VALUES ($1, $2, $3) RETURNING *",
-      [id, title, description],
+      "INSERT INTO todo (id, title, description, is_completed, is_deleted) VALUES ($1, $2, $3, $4, $5) RETURNING *",
+      [id, title, description, isCompleted, isDeleted],
     );
 
     console.log(result);
@@ -97,6 +90,19 @@ app.post("/todo", async (req, res) => {
   }
 });
 
+app.get("/todo", async (req, res) => {
+  const isDeletedOnly = req.query.isDeletedOnly;
+
+  const id = req.params.id;
+  const result = await pool.query("SELECT * FROM todo WHERE is_deleted = $1", [
+    isDeletedOnly,
+  ]);
+
+  res.status(200).json(result.rows);
+});
+
+app.use("/api", router);
+dailyTaskCounterJob.start();
 // Start server
 app.listen(PORT, () => {
   console.log(`Server is listening on http://localhost:${PORT}`);

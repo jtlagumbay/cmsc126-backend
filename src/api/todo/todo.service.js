@@ -12,4 +12,8 @@ const createTodo = async ({ title, description }) => {
   return result.rows[0];
 };
 
-module.exports = { createTodo };
+const getTodo = async () => {
+  return await pool.query("SELECT * FROM todo");
+};
+
+module.exports = { createTodo, getTodo };
